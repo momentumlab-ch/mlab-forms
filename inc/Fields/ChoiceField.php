@@ -19,6 +19,11 @@ defined( 'ABSPATH' ) || exit;
 class ChoiceField extends FieldType {
 
 	/**
+	 * Höchstzahl gleichzeitig gewählter Werte.
+	 */
+	private const MAX_VALUES = 100;
+
+	/**
 	 * Konstruktor.
 	 *
 	 * @param string $type  select, radio oder checkbox_group.
@@ -98,10 +103,10 @@ class ChoiceField extends FieldType {
 	 */
 	public function sanitize( $raw, array $field ) {
 		if ( 'checkbox_group' === $this->type ) {
-			return array_values( array_filter( array_map( 'sanitize_text_field', array_filter( (array) $raw, 'is_scalar' ) ), static fn( string $value ) => '' !== $value ) );
+			return array_values( array_filter( array_map( array( self::class, 'clean_line' ), array_slice( (array) $raw, 0, self::MAX_VALUES ) ), static fn( string $value ) => '' !== $value ) );
 		}
 
-		return is_scalar( $raw ) ? sanitize_text_field( (string) $raw ) : '';
+		return self::clean_line( $raw );
 	}
 
 	/**

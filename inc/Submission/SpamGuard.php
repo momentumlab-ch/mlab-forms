@@ -26,7 +26,9 @@ defined( 'ABSPATH' ) || exit;
  * auch mit Seiten-Cache: ein altes Token ist nur «älter», also nie zu schnell. Damit ein Bot
  * ein einmal erhaltenes Token nicht endlos wiederverwenden kann, gilt es höchstens 7 Tage
  * (Filter «mlab_forms_token_max_age»). Das ist bewusst grosszügig: Seiten-Caches erneuern
- * ihr HTML in der Regel viel früher. Ein älteres Token wird wie ein ungültiges behandelt.
+ * ihr HTML in der Regel viel früher. Bei einem älteren oder nach einem Wechsel der Salts ungültigen
+ * Token gibt es keine stille Erfolgsmeldung, sonst gingen echte Anfragen von gecachten Seiten
+ * verloren: die Antwort enthält ein neues Token, form.js sendet damit einmal nochmals.
  *
  * Absendungen, die ein Dienst (Captcha, Akismet) ablehnt oder nicht prüfen kann, zählen im
  * Rate-Limit mit. So löst ein Bot mit einem wiederverwendeten Token nicht beliebig viele
@@ -39,11 +41,10 @@ final class SpamGuard {
 
 	public const OK           = 'ok';
 	public const SPAM         = 'spam';
+	public const EXPIRED      = 'expired';
 	public const RATE_LIMITED = 'rate_limited';
 	public const BLOCKED      = 'blocked';
 	public const UNAVAILABLE  = 'unavailable';
-
-	private const RATE_WINDOW = HOUR_IN_SECONDS;
 
 	/**
 	 * Signiertes Token mit dem aktuellen Zeitpunkt.
@@ -63,22 +64,33 @@ final class SpamGuard {
 	 * @param Form                 $form    Formular.
 	 * @param array<string, mixed> $request Rohdaten (Honeypot und Token).
 	 * @param string               $ip_hash Gehashte IP.
-	 * @return string OK, SPAM oder RATE_LIMITED.
+	 * @return string OK, SPAM, RATE_LIMITED oder EXPIRED.
 	 */
 	public static function check( Form $form, array $request, string $ip_hash ): string {
-		$spam = (array) $form->setting( 'spam' );
+		$spam  = (array) $form->setting( 'spam' );
+		$token = is_string( $request[ self::TOKEN_FIELD ] ?? null ) ? $request[ self::TOKEN_FIELD ] : '';
+		$token = self::token_verdict( $form->id, $token, self::min_seconds( $form ) );
 
 		if ( ! empty( $spam['honeypot'] ) && ! empty( $request[ self::HONEYPOT_FIELD ] ) ) {
 			return self::SPAM;
 		}
-		if ( ! self::token_ok( $form->id, (string) ( $request[ self::TOKEN_FIELD ] ?? '' ), (int) ( $spam['min_seconds'] ?? 0 ) ) ) {
+		if ( self::SPAM === $token ) {
 			return self::SPAM;
 		}
 		if ( self::rate_limited( $ip_hash ) ) {
 			return self::RATE_LIMITED;
 		}
 
-		return self::OK;
+		return $token;
+	}
+
+	/**
+	 * Neues Token als Ersatz für ein abgelaufenes. Die Mindestzeit gilt als erfüllt: das Formular war schon offen.
+	 *
+	 * @param Form $form Formular.
+	 */
+	public static function renewed_token( Form $form ): string {
+		return self::token( $form->id, time() - self::min_seconds( $form ) );
 	}
 
 	/**
@@ -141,9 +153,7 @@ final class SpamGuard {
 			return;
 		}
 
-		$key  = self::rate_key( $ip_hash );
-		$hits = (int) get_transient( $key );
-		set_transient( $key, $hits + 1, self::RATE_WINDOW );
+		HourlyCounter::hit( self::rate_key( $ip_hash ) );
 	}
 
 	/**
@@ -179,15 +189,38 @@ final class SpamGuard {
 	 * @param int    $min_seconds Mindestzeit.
 	 */
 	public static function token_ok( int $form_id, string $token, int $min_seconds ): bool {
-		[ $time, $signature ] = array_pad( explode( ':', $token, 2 ), 2, '' );
+		return self::OK === self::token_verdict( $form_id, $token, $min_seconds );
+	}
 
-		if ( ! ctype_digit( $time ) || ! hash_equals( self::sign( $form_id, (int) $time ), $signature ) ) {
-			return false;
+	/**
+	 * Urteil über das Token: SPAM ohne brauchbares Token oder wenn zu schnell gesendet wurde,
+	 * EXPIRED, wenn es zu alt oder mit früheren Salts signiert ist, sonst OK.
+	 *
+	 * @param int    $form_id     Formular.
+	 * @param string $token       Token aus der Anfrage.
+	 * @param int    $min_seconds Mindestzeit.
+	 */
+	private static function token_verdict( int $form_id, string $token, int $min_seconds ): string {
+		if ( ! preg_match( '/^\d{10}:[a-f0-9]{64}$/D', $token ) ) {
+			return self::SPAM;
 		}
 
-		$age = time() - (int) $time;
+		[ $time, $signature ] = explode( ':', $token );
+		$age                  = time() - (int) $time;
+		if ( $age > self::max_age() || ! hash_equals( self::sign( $form_id, (int) $time ), $signature ) ) {
+			return self::EXPIRED;
+		}
 
-		return $age >= $min_seconds && $age <= self::max_age();
+		return $age >= $min_seconds ? self::OK : self::SPAM;
+	}
+
+	/**
+	 * Mindestzeit zum Ausfüllen in Sekunden.
+	 *
+	 * @param Form $form Formular.
+	 */
+	private static function min_seconds( Form $form ): int {
+		return (int) ( ( (array) $form->setting( 'spam' ) )['min_seconds'] ?? 0 );
 	}
 
 	/**
@@ -195,7 +228,7 @@ final class SpamGuard {
 	 */
 	private static function max_age(): int {
 		/**
-		 * Höchstalter des Zeitfallen-Tokens in Sekunden. Ältere Token werden wie ungültige behandelt.
+		 * Höchstalter des Zeitfallen-Tokens in Sekunden. Ältere Token werden durch ein neues ersetzt.
 		 * Bei sehr lange gecachten Seiten kann der Wert erhöht werden.
 		 *
 		 * @param int $seconds Standard 604800 (7 Tage).
@@ -211,7 +244,7 @@ final class SpamGuard {
 	private static function rate_limited( string $ip_hash ): bool {
 		$limit = self::limit();
 
-		return '' !== $ip_hash && $limit > 0 && (int) get_transient( self::rate_key( $ip_hash ) ) >= $limit;
+		return '' !== $ip_hash && $limit > 0 && HourlyCounter::hits( self::rate_key( $ip_hash ) ) >= $limit;
 	}
 
 	/**

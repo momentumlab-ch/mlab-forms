@@ -58,6 +58,12 @@ final class SubmissionHandler {
 			return new SubmissionResult( SubmissionResult::INVALID, __( 'Bitte prüfe die markierten Felder.', 'mlab-forms' ), $errors, $plain );
 		}
 
+		if ( SpamGuard::EXPIRED === $spam ) {
+			// Zählt im Limit mit, damit ein Bot sich nicht beliebig viele Tokens holt.
+			SpamGuard::count( $ip_hash );
+			return new SubmissionResult( SubmissionResult::BLOCKED, self::blocked_message(), array(), $plain, token: SpamGuard::renewed_token( $form ) );
+		}
+
 		$blocked = self::service_result( SpamGuard::check_services( $form, $request, $plain, $ip_hash ), $plain );
 		if ( null !== $blocked ) {
 			return $blocked;
@@ -158,10 +164,17 @@ final class SubmissionHandler {
 			return new SubmissionResult( SubmissionResult::UNAVAILABLE, __( 'Der Spam-Schutz ist gerade nicht erreichbar, bitte versuche es später nochmals.', 'mlab-forms' ), array(), $values );
 		}
 		if ( SpamGuard::BLOCKED === $verdict ) {
-			return new SubmissionResult( SubmissionResult::BLOCKED, __( 'Der Spam-Schutz hat deine Anfrage nicht angenommen. Bitte lade die Seite neu und versuche es nochmals.', 'mlab-forms' ), array(), $values );
+			return new SubmissionResult( SubmissionResult::BLOCKED, self::blocked_message(), array(), $values );
 		}
 
 		return null;
+	}
+
+	/**
+	 * Meldung, wenn der Spam-Schutz eine Absendung ablehnt.
+	 */
+	private static function blocked_message(): string {
+		return __( 'Der Spam-Schutz hat deine Anfrage nicht angenommen. Bitte lade die Seite neu und versuche es nochmals.', 'mlab-forms' );
 	}
 
 	/**

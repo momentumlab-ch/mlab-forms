@@ -4,7 +4,7 @@ Tags: formulare, kontakt, anfrage
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 0.10.2
+Stable tag: 0.10.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -50,7 +50,8 @@ Filter:
 * `mlab_forms_options_providers`: Quellen für Auswahllisten ergänzen (`options_source` im Formular).
 * `mlab_forms_style_vars`: CSS-Variablen der Formulare setzen, z. B. `--mlab-form-accent` aus den Theme-Farben.
 * `mlab_forms_current_language`: Sprache der Seite für mehrsprachige Formulare überschreiben (Code wie `fr`, dazu die Sprachen des Formulars). Ohne Filter gilt WPML, dann Polylang, dann die Sprache der Website.
-* `mlab_forms_client_ip`: IP-Adresse hinter einem Proxy oder CDN korrekt bestimmen.
+* `mlab_forms_client_ip`: IP-Adresse hinter einem Proxy oder CDN korrekt bestimmen (Cloudflare wird automatisch erkannt).
+* `mlab_forms_visitor_mail_limit`: Höchstzahl Mails pro Stunde an eine vom Besucher eingegebene Adresse (Standard 3, 0 schaltet das Limit aus).
 * `mlab_forms_recaptcha_threshold`: Mindest-Score für Google reCAPTCHA v3 (Standard 0.5).
 * `mlab_forms_token_max_age`: Höchstalter des Zeitfallen-Tokens in Sekunden (Standard 604800, also 7 Tage).
 
@@ -99,6 +100,14 @@ Anfragen liegen in der eigenen WordPress-Datenbank. Hochgeladene Dateien werden 
 2. Auf main mergen. Der Workflow «Release» legt das Release `vX.Y.Z` mit `mlab-forms.zip` an, sobald es zur Version noch keines gibt. Ab dann sehen die Websites das Update.
 
 == Changelog ==
+
+= 0.10.3 =
+* Hinter Cloudflare zählt das Limit pro Stunde jetzt pro Besucher statt für alle gemeinsam. Der Cloudflare-Header gilt nur, wenn die Verbindung wirklich von Cloudflare kommt, und lässt sich nicht fälschen.
+* Bei IPv6 zählt das Limit pro Anschluss (/64-Netz) statt pro Adresse.
+* Lag eine Seite länger im Cache, als der Spam-Schutz erlaubt, ging eine Anfrage bisher still verloren, obwohl eine Erfolgsmeldung erschien. Neu sendet das Formular automatisch mit gültigem Schlüssel nochmals.
+* Eine vom Besucher eingegebene Adresse erhält höchstens 3 Mails pro Stunde. So lässt sich das Formular nicht zum Überfluten fremder Postfächer missbrauchen. Feste Empfänger sind nicht begrenzt. Für Entwickler: Filter `mlab_forms_visitor_mail_limit`.
+* Das unsichtbare Spam-Feld bleibt auch unsichtbar, wenn «Formular-Styling laden» ausgeschaltet ist.
+* Auswahlfelder mit Vorauswahl per Link kürzen übergrosse Werte.
 
 = 0.10.2 =
 * Die WordPress-Detailseite enthält Funktionsübersicht, Einrichtung, FAQ und echte Screenshots der neuen Oberfläche mit fiktiven Demodaten.

@@ -23,19 +23,23 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.release.tag_name || github.ref }}
 
       - name: Version prüfen
         id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           version=$(sed -n 's/^ \* Version:[[:space:]]*//p' mlab-forms.php | tr -d '[:space:]')
           pushed=""
-          if [ "${{ github.ref_type }}" = "tag" ] || [ -n "${{ github.event.release.tag_name }}" ]; then
-            pushed="${{ github.event.release.tag_name || github.ref_name }}"
+          if [ "$REF_TYPE" = "tag" ] || [ -n "$RELEASE_TAG" ]; then
+            pushed="${RELEASE_TAG:-$REF_NAME}"
           fi
-          bin/check-version.sh $pushed
+          bin/check-version.sh "$pushed"
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 

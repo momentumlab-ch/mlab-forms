@@ -212,11 +212,19 @@
 		} );
 	}
 
-	function send( form, button ) {
+	/* «renewed»: schon einmal mit einem neuen Token wiederholt (Seite lag länger im Cache, als das Token gilt). */
+	function send( form, button, renewed ) {
 		window.fetch( form.getAttribute( 'data-rest' ), { method: 'POST', body: new window.FormData( form ), credentials: 'same-origin' } )
 			.then( function ( response ) {
 				// Antwortet der Server ohne JSON, ist die Anfrage evtl. schon gespeichert: nicht nochmals senden.
 				return response.json().then( function ( data ) {
+					if ( data.token ) {
+						form.querySelector( '[name=mlab_ts]' ).value = data.token;
+						if ( ! renewed ) {
+							send( form, button, true );
+							return;
+						}
+					}
 					button.disabled = false;
 					if ( data.status === 'success' ) {
 						showSuccess( form, data );

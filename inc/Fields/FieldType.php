@@ -19,6 +19,11 @@ defined( 'ABSPATH' ) || exit;
 abstract class FieldType {
 
 	/**
+	 * Höchstlänge einzeiliger Werte.
+	 */
+	protected const MAX_LINE = 500;
+
+	/**
 	 * Name des Typs für Builder und Fehlermeldungen.
 	 */
 	abstract public function label(): string;
@@ -57,7 +62,8 @@ abstract class FieldType {
 	 * @return mixed
 	 */
 	public function sanitize( $raw, array $field ) {
-		return is_scalar( $raw ) ? sanitize_text_field( (string) $raw ) : '';
+		// Eine ungültige E-Mail-Adresse bleibt stehen, damit validate() sie melden kann.
+		return self::clean_line( $raw );
 	}
 
 	/**
@@ -230,5 +236,14 @@ abstract class FieldType {
 	 */
 	protected function is_empty( $value ): bool {
 		return null === $value || '' === $value || array() === $value || false === $value;
+	}
+
+	/**
+	 * Einzeiliger, bereinigter und gekürzter Text.
+	 *
+	 * @param mixed $raw Rohwert.
+	 */
+	protected static function clean_line( $raw ): string {
+		return mb_substr( sanitize_text_field( is_scalar( $raw ) ? (string) $raw : '' ), 0, self::MAX_LINE );
 	}
 }

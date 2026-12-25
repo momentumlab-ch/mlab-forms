@@ -16,8 +16,6 @@ defined( 'ABSPATH' ) || exit;
  */
 class TextField extends FieldType {
 
-	private const MAX_LENGTH = 500;
-
 	/**
 	 * Konstruktor.
 	 *
@@ -49,18 +47,6 @@ class TextField extends FieldType {
 		}
 
 		return array();
-	}
-
-	/**
-	 * Bereinigt je nach Typ.
-	 *
-	 * @param mixed                $raw   Rohwert.
-	 * @param array<string, mixed> $field Feld.
-	 * @return string
-	 */
-	public function sanitize( $raw, array $field ) {
-		// E-Mails nicht mit sanitize_email kürzen: eine ungültige Adresse soll als solche gemeldet werden.
-		return mb_substr( sanitize_text_field( is_scalar( $raw ) ? (string) $raw : '' ), 0, self::MAX_LENGTH );
 	}
 
 	/**
@@ -124,7 +110,7 @@ class TextField extends FieldType {
 		$attrs  = array(
 			'type'        => $this->type,
 			'value'       => (string) $value,
-			'maxlength'   => 'hidden' === $this->type ? null : self::MAX_LENGTH,
+			'maxlength'   => 'hidden' === $this->type ? null : self::MAX_LINE,
 			'pattern'     => isset( $field['pattern'] ) ? (string) $field['pattern'] : null,
 			'inputmode'   => 'tel' === $this->type ? 'tel' : ( Formats::POSTCODE_CH === $format ? 'numeric' : null ),
 			'data-format' => '' === $format ? null : $format,

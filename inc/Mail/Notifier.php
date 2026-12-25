@@ -119,7 +119,9 @@ final class Notifier {
 	 * @param list<string>         $attachments  Absolute Pfade.
 	 */
 	private static function send( array $notification, Submission $submission, array $attachments = array() ): bool {
-		$to = self::recipients( $notification, $submission );
+		// Was auch ohne Eingaben des Besuchers ein Empfänger ist, ist im Formular fest eingetragen.
+		$fixed = self::recipients( $notification, new Submission( $submission->form, array() ) );
+		$to    = VisitorLimit::filter( self::recipients( $notification, $submission ), $fixed );
 		if ( ! $to ) {
 			return false;
 		}

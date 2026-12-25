@@ -31,6 +31,7 @@ final class SubmissionResult {
 	 * @param array<string, mixed>  $values   Bereinigte Werte (zum erneuten Ausfüllen).
 	 * @param string                $redirect Weiterleitung nach Erfolg.
 	 * @param array<string, mixed>  $tracking GA4-Event und Parameter.
+	 * @param string                $token    Neues Zeitfallen-Token, wenn das alte abgelaufen ist.
 	 */
 	public function __construct(
 		public readonly string $status,
@@ -38,7 +39,8 @@ final class SubmissionResult {
 		public readonly array $errors = array(),
 		public readonly array $values = array(),
 		public readonly string $redirect = '',
-		public readonly array $tracking = array()
+		public readonly array $tracking = array(),
+		public readonly string $token = ''
 	) {
 	}
 
@@ -77,6 +79,6 @@ final class SubmissionResult {
 			'errors'   => (object) $this->errors,
 			'redirect' => $this->redirect,
 			'tracking' => (object) $this->tracking,
-		);
+		) + ( '' === $this->token ? array() : array( 'token' => $this->token ) );
 	}
 }

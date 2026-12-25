@@ -1,5 +1,13 @@
 == Changelog ==
 
+= 0.10.3 =
+* Hinter Cloudflare zählt das Limit pro Stunde jetzt pro Besucher statt für alle gemeinsam. Der Cloudflare-Header gilt nur, wenn die Verbindung wirklich von Cloudflare kommt, und lässt sich nicht fälschen.
+* Bei IPv6 zählt das Limit pro Anschluss (/64-Netz) statt pro Adresse.
+* Lag eine Seite länger im Cache, als der Spam-Schutz erlaubt, ging eine Anfrage bisher still verloren, obwohl eine Erfolgsmeldung erschien. Neu sendet das Formular automatisch mit gültigem Schlüssel nochmals.
+* Eine vom Besucher eingegebene Adresse erhält höchstens 3 Mails pro Stunde. So lässt sich das Formular nicht zum Überfluten fremder Postfächer missbrauchen. Feste Empfänger sind nicht begrenzt. Für Entwickler: Filter `mlab_forms_visitor_mail_limit`.
+* Das unsichtbare Spam-Feld bleibt auch unsichtbar, wenn «Formular-Styling laden» ausgeschaltet ist.
+* Auswahlfelder mit Vorauswahl per Link kürzen übergrosse Werte.
+
 = 0.10.2 =
 * Die WordPress-Detailseite enthält Funktionsübersicht, Einrichtung, FAQ und echte Screenshots der neuen Oberfläche mit fiktiven Demodaten.
 * Details funktionieren mit GitHub-Updates und MLab Core; Version, Download und Lizenzprüfung bleiben beim jeweiligen Anbieter.

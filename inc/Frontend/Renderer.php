@@ -294,6 +294,8 @@ final class Renderer {
 			array(
 				'class'       => 'mlab-form__hp',
 				'aria-hidden' => 'true',
+				// Auch ohne form.css (Einstellung «Formular-Styling laden» aus) unsichtbar: wer das Feld sieht und ausfüllt, gilt als Spam.
+				'style'       => 'position:absolute;left:-9999px',
 			),
 			$input
 		);
